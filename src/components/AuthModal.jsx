@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { useAuth } from '../context/AuthContext.jsx'
+import { useEstadoSync, textoSync } from './EstadoSync.jsx'
 
 export default function AuthModal({ isOpen, onClose }) {
   const { currentUser, loginWithEmail, registerWithEmail, logout, authError, setAuthError } = useAuth()
+  const sync = useEstadoSync()
   const [isRegister, setIsRegister] = useState(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -30,8 +32,15 @@ export default function AuthModal({ isOpen, onClose }) {
   }
 
   async function handleLogout() {
-    await logout()
-    onClose()
+    setSubmitting(true)
+    try {
+      await logout()
+      onClose()
+    } catch {
+      // El motivo se muestra en authError
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -50,11 +59,12 @@ export default function AuthModal({ isOpen, onClose }) {
             <h3 className="user-name">{currentUser.displayName || 'Cazador Registrado'}</h3>
             <p className="user-email">{currentUser.email}</p>
             <div className="sync-status-badge">
-              <span className="dot online"></span> Sincronizado con Cloud Firestore
+              <span className={`dot ${sync.pendientes ? 'pending' : 'online'}`}></span> {textoSync(sync)}
             </div>
+            {authError && <div className="auth-error-alert">{authError}</div>}
 
-            <button className="btn btn-secondary btn-block logout-btn" onClick={handleLogout}>
-              Cerrar Sesión
+            <button className="btn btn-secondary btn-block logout-btn" onClick={handleLogout} disabled={submitting}>
+              {submitting ? 'Subiendo datos…' : 'Cerrar Sesión'}
             </button>
           </div>
         ) : (

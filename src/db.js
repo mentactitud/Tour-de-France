@@ -26,6 +26,15 @@ db.version(3).stores({
   gastos: '++id, fecha, categoria'
 })
 
+// v4: las fotos guardan su id en la nube (cloudId) para sincronizarlas
+// entre dispositivos sin duplicarlas.
+db.version(4).stores({
+  jornadas: '++id, date, season, period',
+  fotos: '++id, jornadaId, cloudId',
+  mapa: 'id',
+  gastos: '++id, fecha, categoria'
+})
+
 // Carga el histórico del Excel una sola vez, en el primer arranque.
 // La condición inline sobre import.meta.env se pliega en la compilación:
 // en la variante compartir el histórico personal NO viaja en el paquete.

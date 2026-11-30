@@ -149,7 +149,10 @@ export default function Registro({ editId, onDone, onCancel }) {
   }
 
   async function borrarFotoGuardada(id) {
-    if (confirm('¿Borrar esta foto?')) await db.fotos.delete(id)
+    if (confirm('¿Borrar esta foto?')) {
+      const { borrarFoto } = await import('../utils/firestoreSync.js')
+      await borrarFoto(id)
+    }
   }
 
   async function compartir() {

@@ -63,7 +63,8 @@ export default function Historial({ onEdit }) {
     e.stopPropagation()
     const resumen = Object.entries(j.counts || {}).map(([sp, n]) => `${n} ${sp}`).join(', ') || 'sin piezas'
     if (confirm(`¿Borrar la jornada del ${fmtFecha(j.date)} (${resumen})?`)) {
-      await db.jornadas.delete(j.id)
+      const { borrarJornada } = await import('../utils/firestoreSync.js')
+      await borrarJornada(j)
     }
   }
 

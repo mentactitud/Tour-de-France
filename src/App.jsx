@@ -10,6 +10,7 @@ import { TITULO, SUBTITULO } from './variante.js'
 import { AuthProvider, useAuth } from './context/AuthContext.jsx'
 import AuthModal from './components/AuthModal.jsx'
 import { initFirestoreSync } from './utils/firestoreSync.js'
+import { IndicadorSync, AvisoModoLocal } from './components/EstadoSync.jsx'
 
 const TABS = [
   { id: 'registro', label: 'Registro', ico: '✚' },
@@ -26,6 +27,12 @@ function AppContent() {
   const [showAuthModal, setShowAuthModal] = useState(false)
   const [guestMode, setGuestMode] = useState(false)
   const { currentUser, loading } = useAuth()
+
+  // Pide a Android que no borre el almacenamiento de la app cuando
+  // ande escaso de espacio (sin esto, el navegador puede vaciarlo).
+  useEffect(() => {
+    navigator.storage?.persist?.().catch(() => {})
+  }, [])
 
   useEffect(() => {
     if (currentUser?.uid) {
@@ -52,6 +59,7 @@ function AppContent() {
           <span className="sub">{SUBTITULO}</span>
         </div>
 
+        <IndicadorSync conSesion={!!currentUser} />
         <button className="user-header-btn" onClick={() => setShowAuthModal(true)}>
           {currentUser ? (
             <div className="user-avatar-mini" title={currentUser.displayName || currentUser.email}>
@@ -68,6 +76,7 @@ function AppContent() {
       </header>
 
       <main className="content">
+        {!currentUser && <AvisoModoLocal onEntrar={() => setShowAuthModal(true)} />}
         {tab === 'registro' && (
           <Registro
             editId={editId}

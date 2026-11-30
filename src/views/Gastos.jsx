@@ -58,14 +58,7 @@ export default function Gastos() {
       id = await db.gastos.add(gasto)
     }
 
-    try {
-      const { auth } = await import('../firebase.js')
-      const user = auth.currentUser
-      if (user) {
-        const { syncGastoToCloud } = await import('../utils/firestoreSync.js')
-        await syncGastoToCloud(user.uid, { id, ...gasto })
-      }
-    } catch {}
+    // La subida a la nube la hace automáticamente firestoreSync.js
 
     setAno(anoCinegetico(form.fecha))
     setForm({ ...FORM_VACIO, fecha: hoy() })
@@ -82,15 +75,8 @@ export default function Gastos() {
   async function borrar(e, g) {
     e.stopPropagation()
     if (confirm(`¿Borrar el gasto de ${EUR.format(g.importe)} (${g.categoria})?`)) {
-      await db.gastos.delete(g.id)
-      try {
-        const { auth } = await import('../firebase.js')
-        const user = auth.currentUser
-        if (user) {
-          const { deleteGastoFromCloud } = await import('../utils/firestoreSync.js')
-          await deleteGastoFromCloud(user.uid, g.fecha, g.concepto)
-        }
-      } catch {}
+      const { borrarGasto } = await import('../utils/firestoreSync.js')
+      await borrarGasto(g)
       if (editId === g.id) { setEditId(null); setForm({ ...FORM_VACIO, fecha: hoy() }) }
     }
   }

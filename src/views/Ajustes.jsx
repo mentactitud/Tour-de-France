@@ -8,15 +8,12 @@ import { leerExcel, descargarPlantilla } from '../utils/excel.js'
 import { COMPARTIR } from '../variante.js'
 import ImportarKML from '../components/ImportarKML.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
+import { useEstadoSync, textoSync } from '../components/EstadoSync.jsx'
+
+import { entregarArchivo } from '../utils/descargar.js'
 
 function descargar(nombre, contenido, tipo) {
-  const blob = new Blob([contenido], { type: tipo })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = nombre
-  a.click()
-  URL.revokeObjectURL(url)
+  return entregarArchivo(nombre, contenido, tipo)
 }
 
 export default function Ajustes({ onOpenAuth }) {
@@ -136,8 +133,17 @@ export default function Ajustes({ onOpenAuth }) {
   }
 
   async function exportarFotosZip() {
+    try {
+      await exportarFotosZipInterno()
+    } catch (err) {
+      setMsg('⚠ No se pudo crear el zip de fotos: ' + (err?.message || err))
+    }
+  }
+
+  async function exportarFotosZipInterno() {
     const fotos = await db.fotos.toArray()
-    if (!fotos.length) { setMsg('No hay fotos guardadas todavía.'); return }
+    if (!fotos.length) { setMsg('No hay fotos guardadas en este dispositivo.'); return }
+    setMsg(`Preparando ${fotos.length} fotos…`)
     const jornadas = new Map((await db.jornadas.toArray()).map(j => [j.id, j.date]))
     const entradas = {}
     const contador = {}
@@ -148,19 +154,20 @@ export default function Ajustes({ onOpenAuth }) {
         new Uint8Array(await f.blob.arrayBuffer())
     }
     const zip = zipSync(entradas, { level: 0 }) // JPEG ya comprimido
-    descargar(`fotos-caza-${new Date().toISOString().slice(0, 10)}.zip`, zip, 'application/zip')
-    setMsg(`✓ ${fotos.length} fotos exportadas en zip`)
+    const r = await descargar(`fotos-caza-${new Date().toISOString().slice(0, 10)}.zip`, zip, 'application/zip')
+    if (r !== 'cancelado') setMsg(`✓ ${fotos.length} fotos exportadas en zip (mira en Descargas)`)
   }
 
   async function borrarTodo() {
     if (!confirm(`¿Borrar TODOS los datos (${n} jornadas, fotos y gastos)? Esta acción no se puede deshacer.`)) return
-    if (!confirm('¿Seguro? Se perderá todo lo registrado en este dispositivo.')) return
+    if (!confirm('¿Seguro? Se borra lo registrado en este dispositivo (la copia de la nube, si tienes sesión iniciada, se conserva y volverá a bajar).')) return
     await Promise.all([db.jornadas.clear(), db.fotos.clear(), db.gastos.clear()])
     setMsg('Datos borrados. Puedes recuperar el histórico del Excel con el botón de arriba.')
   }
 
   return (
     <div>
+      {!COMPARTIR && <AccountCard onOpenAuth={onOpenAuth} setMsg={setMsg} />}
       <div className="card">
         <h2>Datos</h2>
         <p style={{ fontSize: 14, color: 'var(--ink-2)', marginBottom: 10 }}>
@@ -210,9 +217,9 @@ export default function Ajustes({ onOpenAuth }) {
       </div>
 
       <div className="aviso">
-        <b>Copia de seguridad:</b> los datos viven en este dispositivo (funciona sin cobertura).
-        Exporta el JSON de vez en cuando y guárdalo en tu Drive (las fotos van aparte,
-        con «Exportar fotos (zip)» o compartiéndolas desde cada jornada).
+        <b>Copia de seguridad:</b> con la sesión iniciada, cada jornada (con sus fotos)
+        se sube sola a la nube; sin cobertura se guarda en el móvil y se sube al recuperarla.
+        Sin sesión, los datos solo están en este dispositivo: exporta el JSON de vez en cuando.
       </div>
 
       <EditorVedas />
@@ -306,6 +313,7 @@ function EstadoMapa() {
 function AccountCard({ onOpenAuth, setMsg }) {
   const [syncing, setSyncing] = useState(false)
   const { currentUser: user } = useAuth()
+  const sync = useEstadoSync()
 
   async function handleManualSync() {
     if (!user) {
@@ -316,7 +324,10 @@ function AccountCard({ onOpenAuth, setMsg }) {
     try {
       const { pushLocalToCloud } = await import('../utils/firestoreSync.js')
       await pushLocalToCloud(user.uid)
-      setMsg('✓ Datos sincronizados manualmente con Cloud Firestore')
+      const { contarPendientes } = await import('../utils/firestoreSync.js')
+      const p = await contarPendientes()
+      const quedan = p.jornadas + p.gastos + p.fotos + p.borrados
+      setMsg(quedan ? `⚠ Quedan ${quedan} cambio(s) sin subir (¿sin conexión?)` : '✓ Todo subido a la nube')
     } catch (err) {
       setMsg('⚠ Error sincronizando con Firestore')
     } finally {
@@ -343,7 +354,8 @@ function AccountCard({ onOpenAuth, setMsg }) {
             </div>
           </div>
           <p style={{ fontSize: 13, color: 'var(--ink-2)', margin: '10px 0' }}>
-            Tus jornadas y gastos se están sincronizando en tiempo real con Cloud Firestore.
+            Las jornadas, fotos y gastos se suben a la nube al guardarlos (o en cuanto
+            haya cobertura). Estado: <b>{textoSync(sync)}</b>.
           </p>
           <div style={{ display: 'flex', gap: 8 }}>
             <button className="btn secundario" onClick={handleManualSync} disabled={syncing}>

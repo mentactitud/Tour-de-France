@@ -54,10 +54,20 @@ export function AuthProvider({ children }) {
     }
   }
 
+  // Antes de cerrar sesión se sube todo. Si algo no ha podido subirse (sin
+  // cobertura), NO se cierra la sesión: borrar los datos locales en ese momento
+  // haría perder jornadas para siempre.
   async function logout() {
     setAuthError(null)
     try {
-      const { clearUserLocalData } = await import('../utils/firestoreSync.js')
+      const { prepararCierreSesion, clearUserLocalData } = await import('../utils/firestoreSync.js')
+      const pendientes = await prepararCierreSesion()
+      if (pendientes > 0) {
+        const msg = `No se puede cerrar sesión todavía: hay ${pendientes} cambio(s) sin subir a la nube. ` +
+          'Conéctate a internet y vuelve a intentarlo en un momento.'
+        setAuthError(msg)
+        throw new Error(msg)
+      }
       await clearUserLocalData()
       return await signOut(auth)
     } catch (err) {

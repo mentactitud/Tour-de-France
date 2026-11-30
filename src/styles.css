@@ -877,3 +877,34 @@ textarea { resize: vertical; min-height: 60px; }
 }
 
 
+
+/* ---- Estado de sincronización con la nube ---- */
+.app-header .header-titles { flex: 1; min-width: 0; }
+.sync-pill {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 12px;
+  margin-right: 6px;
+  white-space: nowrap;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-family: inherit;
+}
+.sync-pill.ok { color: #2e7d32; border-color: rgba(46, 125, 50, 0.35); }
+.sync-pill.pendiente { color: #b26a00; border-color: rgba(178, 106, 0, 0.45); background: rgba(178, 106, 0, 0.08); cursor: pointer; }
+.sync-pill.aviso-local { color: #b3261e; border-color: rgba(179, 38, 30, 0.4); background: rgba(179, 38, 30, 0.07); }
+.sync-status-badge .dot.pending { background: #b26a00; }
+
+.aviso-modo-local {
+  background: rgba(179, 38, 30, 0.07);
+  border: 1px solid rgba(179, 38, 30, 0.35);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink);
+  margin-bottom: 12px;
+}
+.aviso-modo-local .link-btn { font-size: 13px; text-decoration: underline; }
