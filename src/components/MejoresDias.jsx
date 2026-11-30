@@ -94,7 +94,7 @@ export default function MejoresDias({ del, cuenta, etiqueta, todas }) {
       </p>
       {destacados.length > 0 && (
         <div className="aviso" style={{ marginBottom: 12 }}>
-          Tus días más productivos: {destacados.map(d => `${d.g.k.toLowerCase()} (${d.g.media.toFixed(1)} piezas/jornada)`).join(' · ')}.
+          Tus días más productivos: {destacados.map(d => `${d.f.toLowerCase()} ${d.g.k.toLowerCase()} (${d.g.media.toFixed(1)})`).join(' · ')} piezas/jornada.
         </div>
       )}
       {factores.map(f => (
