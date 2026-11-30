@@ -9,6 +9,7 @@ import { COMPARTIR } from '../variante.js'
 import ImportarKML from '../components/ImportarKML.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useEstadoSync, textoSync } from '../components/EstadoSync.jsx'
+import { TarjetaCopiaDrive } from '../components/CopiaDrive.jsx'
 
 import { entregarArchivo } from '../utils/descargar.js'
 
@@ -168,6 +169,7 @@ export default function Ajustes({ onOpenAuth }) {
   return (
     <div>
       {!COMPARTIR && <AccountCard onOpenAuth={onOpenAuth} setMsg={setMsg} />}
+      {!COMPARTIR && <TarjetaCopiaDrive />}
       <div className="card">
         <h2>Datos</h2>
         <p style={{ fontSize: 14, color: 'var(--ink-2)', marginBottom: 10 }}>

@@ -24,9 +24,14 @@ export function solDia([lat, lng], dateStr) {
 }
 
 // Fase lunar por edad del ciclo sinódico (29,53 días)
-export function faseLunar(dateStr) {
+// Días transcurridos desde la última luna nueva (0–29,5)
+export function edadLunar(dateStr) {
   const jd = new Date(dateStr + 'T12:00:00').getTime() / 86400000 + 2440587.5
-  const edad = (((jd - 2451550.1) % 29.530588853) + 29.530588853) % 29.530588853
+  return (((jd - 2451550.1) % 29.530588853) + 29.530588853) % 29.530588853
+}
+
+export function faseLunar(dateStr) {
+  const edad = edadLunar(dateStr)
   if (edad < 1.85) return { emoji: '🌑', nombre: 'luna nueva' }
   if (edad < 5.54) return { emoji: '🌒', nombre: 'creciente' }
   if (edad < 9.23) return { emoji: '🌓', nombre: 'cuarto creciente' }

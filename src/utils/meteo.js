@@ -21,6 +21,13 @@ export function centroDelMapa(mapa) {
   ]
 }
 
+// Sin mapa del coto importado se usa Les Borges Blanques: para la meteo
+// diaria la diferencia con el coto es despreciable.
+export const COORDS_COTO = [41.5226, 0.8689]
+export function coordsMeteo(mapa) {
+  return centroDelMapa(mapa) || COORDS_COTO
+}
+
 // Código WMO → descripción y emoji
 export function tiempoDe(code) {
   const c = Number(code)
@@ -83,6 +90,41 @@ export async function meteoDeFecha([lat, lng], fecha) {
     viento: Math.round(d.wind_speed_10m_max[0]),
     rumbo: rumbo(d.wind_direction_10m_dominant[0])
   }
+}
+
+// Rellena de una vez la meteo de todas las jornadas que no la tienen
+// (histórico del Excel incluido): 1-2 peticiones a Open-Meteo en total.
+export async function completarMeteo(jornadas, coords) {
+  const sin = jornadas.filter(j => !j.meteo && j.date)
+  if (!sin.length) return {}
+  const [lat, lng] = coords
+  const hoyMs = Date.now()
+  const viejas = sin.filter(j => (hoyMs - new Date(j.date + 'T12:00:00')) / 86400000 > 85)
+  const recientes = sin.filter(j => !viejas.includes(j))
+  const resultado = {}
+  for (const [grupo, host] of [
+    [viejas, 'https://archive-api.open-meteo.com/v1/archive'],
+    [recientes, 'https://api.open-meteo.com/v1/forecast']
+  ]) {
+    if (!grupo.length) continue
+    const fechas = grupo.map(j => j.date).sort()
+    const url = `${host}?latitude=${lat.toFixed(3)}&longitude=${lng.toFixed(3)}` +
+      `&daily=${DAILY}&timezone=auto&start_date=${fechas[0]}&end_date=${fechas[fechas.length - 1]}`
+    const r = await fetch(url)
+    if (!r.ok) throw new Error('meteo no disponible')
+    const d = (await r.json()).daily
+    d.time.forEach((t, i) => {
+      if (d.weather_code[i] == null || d.temperature_2m_max[i] == null) return
+      resultado[t] = {
+        code: d.weather_code[i],
+        tmax: Math.round(d.temperature_2m_max[i]),
+        tmin: Math.round(d.temperature_2m_min[i]),
+        viento: Math.round(d.wind_speed_10m_max[i]),
+        rumbo: rumbo(d.wind_direction_10m_dominant[i])
+      }
+    })
+  }
+  return resultado // { 'AAAA-MM-DD': meteo }
 }
 
 export function textoMeteo(m) {

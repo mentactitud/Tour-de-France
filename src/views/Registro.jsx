@@ -5,7 +5,7 @@ import { PERIODOS, periodoPorFecha, temporadaPara } from '../data/especies.js'
 import { gps, estadoGps } from '../gps.js'
 import { parseGPX } from '../utils/geo.js'
 import { comprimirFoto, guardarFotos, compartirFotos } from '../utils/fotos.js'
-import { centroDelMapa, meteoDeFecha } from '../utils/meteo.js'
+import { coordsMeteo, meteoDeFecha } from '../utils/meteo.js'
 import { compartirResumen } from '../utils/resumen.js'
 import { cargarMapa } from '../db.js'
 import Prevision from '../components/Prevision.jsx'
@@ -15,8 +15,7 @@ import HoyCoto from '../components/HoyCoto.jsx'
 async function anotarMeteo(id, fecha) {
   try {
     const mapa = await cargarMapa()
-    const coords = centroDelMapa(mapa)
-    if (!coords) return
+    const coords = coordsMeteo(mapa)
     const meteo = await meteoDeFecha(coords, fecha)
     await db.jornadas.update(id, { meteo })
   } catch { /* sin red o sin datos: la jornada queda sin meteo */ }
@@ -67,20 +66,80 @@ export default function Registro({ editId, onDone, onCancel }) {
     return () => clearInterval(t)
   }, [sesion])
 
+  // ── Borrador automático ──────────────────────────────────────────────
+  // Lo que se va rellenando se guarda en el móvil cada pocos segundos; si la
+  // app se cierra (llamada, batería, Android la mata) se recupera al volver.
+  const claveBorrador = editId ? `borrador-${editId}` : 'borrador'
+  const [borradorListo, setBorradorListo] = useState(false)
+  const [avisoBorrador, setAvisoBorrador] = useState(null)
+  const inicialRef = useRef('')
+  const cerradoRef = useRef(false) // guardada o cancelada: no reescribir el borrador
+
+  const instantanea = () => JSON.stringify({ date, period, counts, km, cartuchos, notes })
+
   useEffect(() => {
-    if (!editId) return
-    db.jornadas.get(editId).then(j => {
-      if (!j) return
-      jornadaRef.current = j
-      setDate(j.date)
-      setPeriod(j.period)
-      setPeriodManual(true)
-      setCounts(j.counts || {})
-      setKm(j.km ?? '')
-      setCartuchos(j.cartuchos ?? '')
-      setNotes(j.notes || '')
-    })
+    let vivo = true
+    cerradoRef.current = false
+    setBorradorListo(false)
+    ;(async () => {
+      const j = editId ? await db.jornadas.get(editId) : null
+      if (!vivo) return
+      if (j) {
+        jornadaRef.current = j
+        setDate(j.date)
+        setPeriod(j.period)
+        setPeriodManual(true)
+        setCounts(j.counts || {})
+        setKm(j.km ?? '')
+        setCartuchos(j.cartuchos ?? '')
+        setNotes(j.notes || '')
+        inicialRef.current = JSON.stringify({ date: j.date, period: j.period, counts: j.counts || {}, km: j.km ?? '', cartuchos: j.cartuchos ?? '', notes: j.notes || '' })
+      } else {
+        inicialRef.current = JSON.stringify({ date: hoy(), period: periodoPorFecha(hoy()), counts: {}, km: '', cartuchos: '', notes: '' })
+      }
+      const b = await db.mapa.get(claveBorrador)
+      if (!vivo) return
+      if (b) {
+        setDate(b.date); setPeriod(b.period); setPeriodManual(!!b.periodManual)
+        setCounts(b.counts || {}); setKm(b.km ?? ''); setCartuchos(b.cartuchos ?? ''); setNotes(b.notes || '')
+        if (b.pendGps) setPendGps(b.pendGps)
+        if (b.fotos?.length) setFotosNuevas(b.fotos.map(blob => ({ blob, url: URL.createObjectURL(blob) })))
+        setAvisoBorrador(new Date(b.ts))
+      }
+      setBorradorListo(true)
+    })()
+    return () => { vivo = false }
   }, [editId])
+
+  useEffect(() => {
+    if (!borradorListo) return
+    const t = setTimeout(() => {
+      if (cerradoRef.current) return
+      const sinCambios = instantanea() === inicialRef.current && !fotosNuevas.length && !pendGps
+      if (sinCambios) db.mapa.delete(claveBorrador)
+      else db.mapa.put({
+        id: claveBorrador, ts: Date.now(), date, period, periodManual, counts, km, cartuchos, notes,
+        pendGps, fotos: fotosNuevas.map(f => f.blob)
+      })
+    }, 800)
+    return () => clearTimeout(t)
+  }, [borradorListo, date, period, periodManual, counts, km, cartuchos, notes, fotosNuevas, pendGps])
+
+  async function descartarBorrador() {
+    if (!confirm('¿Descartar lo que tenías a medias?')) return
+    await db.mapa.delete(claveBorrador)
+    setAvisoBorrador(null)
+    const j = jornadaRef.current
+    setDate(j?.date || hoy())
+    setPeriod(j?.period || periodoPorFecha(hoy()))
+    setPeriodManual(!!j)
+    setCounts(j?.counts || {})
+    setKm(j?.km ?? '')
+    setCartuchos(j?.cartuchos ?? '')
+    setNotes(j?.notes || '')
+    setPendGps(null)
+    setFotosNuevas([])
+  }
 
   function cambiaFecha(v) {
     setDate(v)
@@ -193,6 +252,9 @@ export default function Registro({ editId, onDone, onCancel }) {
       id = await db.jornadas.add(jornada)
     }
     if (fotosNuevas.length) await guardarFotos(id, fotosNuevas.map(f => f.blob))
+    cerradoRef.current = true // que no se vuelva a escribir el borrador
+    setBorradorListo(false)
+    await db.mapa.delete(claveBorrador)
     // meteo del día en segundo plano (si se editó la fecha, se reanota)
     if (!jornadaRef.current?.meteo || jornadaRef.current.date !== date) anotarMeteo(id, date)
     setGuardado(true)
@@ -208,6 +270,12 @@ export default function Registro({ editId, onDone, onCancel }) {
 
   return (
     <div>
+      {avisoBorrador && (
+        <div className="aviso aviso-borrador">
+          ↺ Recuperado lo que tenías a medias ({avisoBorrador.toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}).{' '}
+          <button className="link-btn" onClick={descartarBorrador}>Descartar</button>
+        </div>
+      )}
       {!editId && <HoyCoto />}
       {!editId && <Prevision />}
       {!editId && (
@@ -397,7 +465,7 @@ export default function Registro({ editId, onDone, onCancel }) {
           <button className="btn secundario" onClick={compartirJornada}>
             📤 Compartir resumen (WhatsApp…)
           </button>
-          <button className="btn secundario" onClick={() => { onCancel(); onDone() }}>
+          <button className="btn secundario" onClick={async () => { cerradoRef.current = true; await db.mapa.delete(claveBorrador); onCancel(); onDone() }}>
             Cancelar
           </button>
         </>

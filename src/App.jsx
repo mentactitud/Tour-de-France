@@ -11,6 +11,7 @@ import { AuthProvider, useAuth } from './context/AuthContext.jsx'
 import AuthModal from './components/AuthModal.jsx'
 import { initFirestoreSync } from './utils/firestoreSync.js'
 import { IndicadorSync, AvisoModoLocal } from './components/EstadoSync.jsx'
+import { AvisoCopiaSemanal } from './components/CopiaDrive.jsx'
 
 const TABS = [
   { id: 'registro', label: 'Registro', ico: '✚' },
@@ -77,6 +78,7 @@ function AppContent() {
 
       <main className="content">
         {!currentUser && <AvisoModoLocal onEntrar={() => setShowAuthModal(true)} />}
+        {tab === 'registro' && !editId && <AvisoCopiaSemanal />}
         {tab === 'registro' && (
           <Registro
             editId={editId}

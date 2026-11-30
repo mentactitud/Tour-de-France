@@ -908,3 +908,21 @@ textarea { resize: vertical; min-height: 60px; }
   margin-bottom: 12px;
 }
 .aviso-modo-local .link-btn { font-size: 13px; text-decoration: underline; }
+
+/* ---- Eficiencia y mejores días ---- */
+.tabla-scroll { overflow-x: auto; margin: 0 -4px; }
+.tabla-ef { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.tabla-ef th { font-size: 11px; font-weight: 600; color: var(--muted); text-align: right; padding: 4px 6px; white-space: nowrap; }
+.tabla-ef td { text-align: right; padding: 6px; border-top: 1px solid var(--border); white-space: nowrap; }
+.tabla-ef td.metrica { text-align: left; color: var(--ink-2); white-space: normal; }
+.tabla-ef td.mejor { color: #2e7d32; font-weight: 700; }
+.nota-ef { font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.4; }
+.factor-meteo { margin-bottom: 12px; }
+.factor-meteo .bar-fila .grupo { flex: 0 0 132px; font-size: 12px; color: var(--ink-2); }
+.factor-meteo .bar-fila .dif { flex: 0 0 44px; text-align: right; font-size: 11px; font-weight: 600; color: var(--muted); }
+.factor-meteo .bar-fila .dif.up { color: #2e7d32; }
+.factor-meteo .bar-fila .dif.down { color: #b3261e; }
+.factor-meteo .bar-fila.poco { opacity: 0.45; }
+.aviso-copia { margin-bottom: 12px; border-left-color: #1a73e8; }
+.aviso-copia .link-btn, .aviso-borrador .link-btn { font-size: 13px; text-decoration: underline; }
+.aviso-borrador { margin-bottom: 12px; }

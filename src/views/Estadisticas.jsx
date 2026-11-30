@@ -3,12 +3,15 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, totalPiezas } from '../db.js'
 import { PERIODOS, diaDeTemporada, inicioTemporada } from '../data/especies.js'
 import { StatTile, BarrasEspecies, LineaAcumulado } from '../components/charts.jsx'
+import { PanelEficiencia, PanelCoste } from '../components/Eficiencia.jsx'
+import MejoresDias from '../components/MejoresDias.jsx'
 
 const SLOTS = ['var(--series-1)', 'var(--series-2)', 'var(--series-3)', 'var(--series-4)']
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 
 export default function Estadisticas() {
   const jornadas = useLiveQuery(() => db.jornadas.toArray(), [])
+  const gastos = useLiveQuery(() => db.gastos.toArray(), [])
   const [period, setPeriod] = useState('veda_general')
   const [especie, setEspecie] = useState('Todas')
 
@@ -151,6 +154,22 @@ export default function Estadisticas() {
           ))}
         </div>
       </div>
+
+      <PanelEficiencia
+        del={del}
+        seasons={seasons}
+        cuenta={cuenta}
+        etiqueta={espSel !== 'Todas' ? espSel : ''}
+      />
+
+      <MejoresDias
+        del={del}
+        todas={jornadas}
+        cuenta={cuenta}
+        etiqueta={espSel !== 'Todas' ? espSel : PERIODOS[period].label}
+      />
+
+      <PanelCoste jornadas={jornadas} gastos={gastos} />
     </div>
   )
 }
